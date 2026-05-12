@@ -1,4 +1,4 @@
-"""Claude repair recommendation agent.
+"""Gemini repair recommendation agent.
 
 Returns structured JSON: description, urgency, steps, cost estimate.
 Redis cache: 300s TTL keyed by (fault_type, component, severity).
@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-import anthropic
+import google.generativeai as genai
 import structlog
 
 from app.config import get_settings
@@ -16,22 +16,26 @@ from app.redis_client import get_redis
 
 logger = structlog.get_logger(__name__)
 settings = get_settings()
-_client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+
+genai.configure(api_key=settings.gemini_api_key)
+_model = genai.GenerativeModel(
+    model_name=settings.gemini_model,
+    system_instruction=(
+        "You are VehicleIQ repair AI. Return ONLY valid JSON with this exact schema:\n"
+        '{"description": "one sentence describing the fault", '
+        '"urgency": "immediate|soon|scheduled", '
+        '"steps": ["step 1", "step 2", "step 3"], '
+        '"estimated_cost_range": "€X–€Y or null"}\n'
+        "No extra text, no markdown, just JSON."
+    ),
+)
 
 _CACHE_TTL = 300  # 5 minutes
-_SYSTEM_PROMPT = """You are VehicleIQ repair AI. Return ONLY valid JSON with this exact schema:
-{
-  "description": "one sentence describing the fault",
-  "urgency": "immediate|soon|scheduled",
-  "steps": ["step 1", "step 2", "step 3"],
-  "estimated_cost_range": "€X–€Y or null"
-}
-No extra text, no markdown, just JSON."""
 
 
 def _cache_key(fault_type: str, component: str, severity: str) -> str:
     raw = f"{fault_type}:{component}:{severity}"
-    return f"claude:repair:{hashlib.md5(raw.encode()).hexdigest()}"
+    return f"gemini:repair:{hashlib.md5(raw.encode()).hexdigest()}"
 
 
 async def generate_repair_recommendation(
@@ -57,13 +61,12 @@ async def generate_repair_recommendation(
         "Provide repair recommendation as JSON."
     )
 
-    message = await _client.messages.create(
-        model=settings.anthropic_model,
-        max_tokens=400,
-        system=_SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    raw = message.content[0].text.strip()
+    response = await _model.generate_content_async(prompt)
+    raw = response.text.strip()
+
+    # Strip markdown code fences if present
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
 
     try:
         result = json.loads(raw)

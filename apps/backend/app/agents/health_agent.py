@@ -1,4 +1,4 @@
-"""Claude health report agent.
+"""Gemini health report agent.
 
 Generates a 4-sentence plain-English vehicle health summary.
 Redis cache: 60s TTL keyed by (vin, health_score_bucket).
@@ -9,7 +9,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 
-import anthropic
+import google.generativeai as genai
 import structlog
 
 from app.config import get_settings
@@ -18,19 +18,25 @@ from app.schemas.report import HealthReportSchema
 
 logger = structlog.get_logger(__name__)
 settings = get_settings()
-_client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+
+genai.configure(api_key=settings.gemini_api_key)
+_model = genai.GenerativeModel(
+    model_name=settings.gemini_model,
+    system_instruction=(
+        "You are VehicleIQ, an expert automotive diagnostic AI. "
+        "Respond ONLY with a 4-sentence plain-English health summary for a vehicle. "
+        "Do not use bullet points, headers, or technical jargon. "
+        "Be direct, clear, and actionable. Mention the most critical issue first if any exist."
+    ),
+)
 
 _CACHE_TTL = 60  # seconds
-_SYSTEM_PROMPT = """You are VehicleIQ, an expert automotive diagnostic AI.
-Respond ONLY with a 4-sentence plain-English health summary for a vehicle.
-Do not use bullet points, headers, or technical jargon.
-Be direct, clear, and actionable. Mention the most critical issue first if any exist."""
 
 
 def _cache_key(vin: str, health_score: float, anomaly_count: int) -> str:
     bucket = int(health_score / 5) * 5  # bucket to nearest 5 for better cache hits
     raw = f"{vin}:{bucket}:{anomaly_count}"
-    return f"claude:health:{hashlib.md5(raw.encode()).hexdigest()}"
+    return f"gemini:health:{hashlib.md5(raw.encode()).hexdigest()}"
 
 
 async def generate_health_report(
@@ -47,7 +53,12 @@ async def generate_health_report(
         data = json.loads(cached)
         return HealthReportSchema(**data, cached=True)
 
-    status = "excellent" if health_score >= 85 else "good" if health_score >= 65 else "degraded" if health_score >= 40 else "critical"
+    status = (
+        "excellent" if health_score >= 85
+        else "good" if health_score >= 65
+        else "degraded" if health_score >= 40
+        else "critical"
+    )
     prompt = (
         f"Vehicle VIN: {vin}\n"
         f"Overall health score: {health_score:.1f}/100 ({status})\n"
@@ -62,13 +73,8 @@ async def generate_health_report(
         prompt += f"Component health: {components_str}\n"
     prompt += "\nProvide a 4-sentence health summary."
 
-    message = await _client.messages.create(
-        model=settings.anthropic_model,
-        max_tokens=300,
-        system=_SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    summary = message.content[0].text.strip()
+    response = await _model.generate_content_async(prompt)
+    summary = response.text.strip()
 
     result = HealthReportSchema(
         vin=vin,

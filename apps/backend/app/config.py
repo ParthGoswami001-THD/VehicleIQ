@@ -36,9 +36,9 @@ class Settings(BaseSettings):
     firebase_project_id: str
     firebase_service_account_path: str = "firebase-service-account.json"
 
-    # Anthropic
-    anthropic_api_key: str
-    anthropic_model: str = "claude-sonnet-4-20250514"
+    # Gemini
+    gemini_api_key: str
+    gemini_model: str = "gemini-2.0-flash"
 
     # Cloudflare R2
     r2_account_id: str = ""

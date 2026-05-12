@@ -1,29 +1,29 @@
-"""Claude conversational chat agent for vehicle health Q&A.
+"""Gemini conversational chat agent for vehicle health Q&A.
 
-Streaming response. No response caching — each conversation is unique.
+No response caching — each conversation is unique.
 Context includes current twin state and vehicle details.
 """
 from __future__ import annotations
 
-import anthropic
+import google.generativeai as genai
 import structlog
 
 from app.config import get_settings
 
 logger = structlog.get_logger(__name__)
 settings = get_settings()
-_client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
 
-_SYSTEM_TEMPLATE = """You are VehicleIQ, an expert automotive diagnostic AI assistant.
-You have access to real-time vehicle telemetry data for the vehicle below.
-Answer questions clearly, accurately, and helpfully.
-Do not hallucinate data — only refer to the vehicle state provided.
+genai.configure(api_key=settings.gemini_api_key)
 
-Vehicle VIN: {vin}
-Overall health score: {health_score}/100
-Component health:
-{components}
-"""
+_SYSTEM_TEMPLATE = (
+    "You are VehicleIQ, an expert automotive diagnostic AI assistant. "
+    "You have access to real-time vehicle telemetry data for the vehicle below. "
+    "Answer questions clearly, accurately, and helpfully. "
+    "Do not hallucinate data — only refer to the vehicle state provided.\n\n"
+    "Vehicle VIN: {vin}\n"
+    "Overall health score: {health_score}/100\n"
+    "Component health:\n{components}"
+)
 
 
 async def generate_chat_response(
@@ -39,24 +39,26 @@ async def generate_chat_response(
         if isinstance(v, dict) and "name" in v
     ) or "  No component data available"
 
-    system = _SYSTEM_TEMPLATE.format(
+    system_instruction = _SYSTEM_TEMPLATE.format(
         vin=vin,
         health_score=health_score,
         components=components,
     )
 
-    messages = []
-    for role, content in history[-10:]:  # last 10 turns max
-        messages.append({"role": role, "content": content})
-    messages.append({"role": "user", "content": message})
-
-    response = await _client.messages.create(
-        model=settings.anthropic_model,
-        max_tokens=800,
-        system=system,
-        messages=messages,
+    model = genai.GenerativeModel(
+        model_name=settings.gemini_model,
+        system_instruction=system_instruction,
     )
 
-    reply = response.content[0].text.strip()
+    # Build Gemini chat history format
+    gemini_history = []
+    for role, content in history[-10:]:  # last 10 turns max
+        gemini_role = "user" if role == "user" else "model"
+        gemini_history.append({"role": gemini_role, "parts": [content]})
+
+    chat = model.start_chat(history=gemini_history)
+    response = await chat.send_message_async(message)
+
+    reply = response.text.strip()
     logger.info("chat_response_generated", vin=vin, message_length=len(message))
     return reply
