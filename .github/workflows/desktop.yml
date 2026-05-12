@@ -1,0 +1,49 @@
+name: Desktop CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - "packages/**"
+      - ".github/workflows/desktop.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - "packages/**"
+
+jobs:
+  build:
+    name: TypeScript check + Next.js build
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run lint --workspace=apps/desktop
+
+      - name: Build
+        run: npm run build --workspace=apps/desktop
+        env:
+          NEXT_PUBLIC_API_URL: https://vehicleiq-api.railway.app
+          NEXT_PUBLIC_WS_URL: wss://vehicleiq-api.railway.app
+
+      - name: Deploy to Vercel
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          working-directory: apps/desktop
+          vercel-args: "--prod"

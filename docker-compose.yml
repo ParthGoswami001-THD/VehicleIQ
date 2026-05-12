@@ -1,0 +1,147 @@
+version: "3.9"
+
+# Local development stack.
+# Mirrors the Railway production topology exactly.
+# Run: docker compose up -d
+
+x-backend-env: &backend-env
+  env_file: apps/backend/.env
+  environment:
+    DATABASE_URL: postgresql+asyncpg://vehicleiq:secret@postgres:5432/vehicleiq
+    REDIS_URL: redis://redis:6379/0
+    CELERY_BROKER_URL: redis://redis:6379/1
+    CELERY_RESULT_BACKEND: redis://redis:6379/2
+
+services:
+  # ── PostgreSQL + TimescaleDB ─────────────────────────────────────────────────
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vehicleiq
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: vehicleiq
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vehicleiq"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis ────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── FastAPI backend ──────────────────────────────────────────────────────────
+  api:
+    build:
+      context: apps/backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    <<: *backend-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      # Mount source for hot-reload in development
+      - ./apps/backend/app:/app/app:ro
+
+  # ── Run migrations on startup ────────────────────────────────────────────────
+  migrate:
+    build:
+      context: apps/backend
+      dockerfile: Dockerfile
+    <<: *backend-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # ── Celery anomaly worker ─────────────────────────────────────────────────────
+  celery-anomaly:
+    build:
+      context: apps/backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    <<: *backend-env
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app.celery_app
+      - worker
+      - --queues=anomaly
+      - --concurrency=4
+      - --loglevel=info
+      - --hostname=anomaly@%h
+    depends_on:
+      - redis
+      - postgres
+
+  # ── Celery demo + PDF worker ──────────────────────────────────────────────────
+  celery-default:
+    build:
+      context: apps/backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    <<: *backend-env
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app.celery_app
+      - worker
+      - --queues=pdf,demo
+      - --concurrency=2
+      - --loglevel=info
+      - --hostname=default@%h
+    depends_on:
+      - redis
+      - postgres
+
+  # ── Celery beat scheduler (demo data service) ─────────────────────────────────
+  celery-beat:
+    build:
+      context: apps/backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    <<: *backend-env
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app.celery_app
+      - beat
+      - --loglevel=info
+    depends_on:
+      - redis
+
+  # ── Celery Flower monitoring ──────────────────────────────────────────────────
+  flower:
+    image: mher/flower:2.0
+    restart: unless-stopped
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/1
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
+
+volumes:
+  postgres_data:
+  redis_data:
