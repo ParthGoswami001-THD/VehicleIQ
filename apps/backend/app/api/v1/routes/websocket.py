@@ -6,7 +6,6 @@
 Auth: Firebase JWT passed as ?token=<jwt> query parameter on connect.
 Anomaly broadcast latency target: < 500ms from anomaly_worker detection.
 """
-from __future__ import annotations
 
 import structlog
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect

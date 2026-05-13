@@ -3,7 +3,6 @@
 Validates VSS payload → bulk-inserts to TimescaleDB → queues anomaly task.
 Target: p95 < 100ms for 50-signal payloads.
 """
-from __future__ import annotations
 
 from datetime import datetime, timezone
 

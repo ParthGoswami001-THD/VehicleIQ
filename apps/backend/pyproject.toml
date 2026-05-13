@@ -1,6 +1,6 @@
 [build-system]
 requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.backends.legacy:build"
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "vehicleiq-backend"
@@ -31,7 +31,7 @@ dependencies = [
     "python-jose[cryptography]==3.3.0",
     "httpx==0.27.0",
     # AI / ML
-    "google-generativeai==0.8.3",
+    "google-generativeai>=0.7.2",
     "scikit-learn==1.5.1",
     "numpy==2.0.1",
     "pandas==2.2.2",
