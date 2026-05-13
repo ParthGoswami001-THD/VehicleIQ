@@ -48,7 +48,29 @@ vehicleiq/
 - Android Studio Koala+ (Android/AAOS)
 - Python 3.11+ (backend only, without Docker)
 
-### 1. Backend + demo data service
+### 1. Full local stack with Docker
+
+Use this when you want the backend services and desktop dashboard running together:
+
+```bash
+cp apps/backend/.env.example apps/backend/.env
+cp apps/desktop/.env.local.example apps/desktop/.env.local
+# Fill in Firebase, Gemini, and secret values.
+
+docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+
+# Desktop: http://localhost:3000
+# API:     http://localhost:8000/docs
+# Flower:  http://localhost:5556
+```
+
+For backend hot reload and debug logging, add the dev overlay:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.local.yml -f docker-compose.dev.yml up --build
+```
+
+### 2. Backend + demo data service only
 
 ```bash
 cd apps/backend
@@ -57,23 +79,25 @@ cp .env.example .env
 
 docker compose up -d
 # API:    http://localhost:8000/docs
-# Flower: http://localhost:5555
+# Flower: http://localhost:5556
 ```
 
 The demo data service starts automatically via Celery beat. Eight demo vehicles begin sending telemetry every 10 seconds. The 60-minute fault schedule fires deterministically from service start.
 
-### 2. Desktop dashboard
+### 3. Desktop dashboard without Docker
 
 ```bash
 cd apps/desktop
 cp .env.local.example .env.local
 # Fill in: NEXT_PUBLIC_FIREBASE_*, NEXT_PUBLIC_API_URL, NEXT_PUBLIC_WS_URL
 
-npm install && npm run dev
+corepack enable
+pnpm install
+pnpm dev
 # http://localhost:3000
 ```
 
-### 3. Android app
+### 4. Android app
 
 ```
 Open apps/android/ in Android Studio.

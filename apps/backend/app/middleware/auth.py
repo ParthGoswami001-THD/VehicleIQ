@@ -104,10 +104,14 @@ async def get_current_user(
     if not uid:
         raise credentials_exception
 
+    tenant_id = payload.get("tenant_id")  # set via custom claims
+    if not tenant_id and settings.demo_mode:
+        tenant_id = settings.demo_tenant_id
+
     return AuthenticatedUser(
         uid=uid,
         email=payload.get("email"),
-        tenant_id=payload.get("tenant_id"),  # set via custom claims
+        tenant_id=tenant_id,
         role=payload.get("role", "viewer"),
     )
 

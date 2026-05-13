@@ -115,16 +115,21 @@ class TestFleetIsolation:
         Verify the WHERE clause is applied.
         """
         from app.api.v1.routes.fleet import get_fleet
-        from unittest.mock import AsyncMock, MagicMock, patch
-        from app.models.vehicle import Vehicle
+        from unittest.mock import AsyncMock, patch
 
         user    = make_user(TENANT_A)
         mock_db = AsyncMock()
 
         # Simulate DB returning only vehicles for tenant A
-        v1 = MagicMock(Vehicle=MagicMock(vin=VIN_A, oem="BMW", model="iX",
-                        health_score=87.0, last_seen=None, is_demo=True))
-        mock_db.execute.return_value.all.return_value = [v1]
+        mock_db.execute.return_value.mappings.return_value.all.return_value = [{
+            "vin": VIN_A,
+            "oem": "BMW",
+            "model": "iX",
+            "health_score": 87.0,
+            "last_seen": None,
+            "open_anomaly_count": 0,
+            "severity_max": None,
+        }]
 
         with patch("app.api.v1.routes.fleet.get_current_user", return_value=user):
             # The key assertion: tenant_id filter IS passed to the query
@@ -170,6 +175,32 @@ class TestRLSPolicies:
 @pytest.mark.asyncio
 class TestDemoTenantIsolation:
     """Demo tenant (UUID ending in ...0001) must be isolated from real tenants."""
+
+    async def test_demo_mode_assigns_demo_tenant_when_claim_missing(self):
+        """Local demo users usually sign in with Google tokens that do not include tenant_id."""
+        from fastapi.security import HTTPAuthorizationCredentials
+
+        from app.config import get_settings
+        from app.middleware import auth as auth_middleware
+
+        settings = get_settings()
+        credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="token")
+
+        with (
+            patch.object(auth_middleware, "_get_firebase_public_keys", AsyncMock(return_value={})),
+            patch.object(
+                auth_middleware,
+                "_decode_token",
+                return_value={
+                    "sub": "google-user",
+                    "email": "google-user@example.com",
+                },
+            ),
+        ):
+            user = await auth_middleware.get_current_user(credentials)
+
+        expected_tenant = settings.demo_tenant_id if settings.demo_mode else None
+        assert user.tenant_id == expected_tenant
 
     async def test_demo_service_account_cannot_access_real_tenants(self):
         """

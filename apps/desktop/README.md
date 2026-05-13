@@ -18,10 +18,11 @@ Next.js 14 App Router fleet management dashboard with QNX instrument-cluster dar
 cp .env.local.example .env.local
 # Fill in Firebase config, API URL, WS URL
 
-npm install
-npm run dev        # http://localhost:3000
-npm run build      # production build
-npm start          # run production build
+corepack enable
+pnpm install
+pnpm dev        # http://localhost:3000
+pnpm build      # production build
+pnpm start      # run production build
 ```
 
 ## Environment variables
