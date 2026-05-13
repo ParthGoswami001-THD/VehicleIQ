@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="navy_primary">#1E3A5F</color>
-    <color name="accent_teal">#00B4D8</color>
+    <!-- QNX instrument cluster palette -->
+    <color name="qnx_background">#080C12</color>
+    <color name="qnx_surface">#0F1925</color>
+    <color name="qnx_amber">#FF6D00</color>
+    <color name="qnx_cyan">#00BCD4</color>
+    <!-- Kept for legacy splash reference -->
+    <color name="navy_primary">#080C12</color>
 </resources>

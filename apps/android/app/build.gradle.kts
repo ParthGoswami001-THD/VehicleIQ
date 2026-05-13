@@ -18,8 +18,9 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        buildConfigField("String", "API_BASE_URL", "\"https://vehicleiq-api.railway.app/\"")
-        buildConfigField("String", "WS_BASE_URL",  "\"wss://vehicleiq-api.railway.app/\"")
+        buildConfigField("String", "API_BASE_URL",  "\"https://vehicleiq-api.railway.app/\"")
+        buildConfigField("String", "WS_BASE_URL",   "\"wss://vehicleiq-api.railway.app/\"")
+        buildConfigField("String", "SENTRY_DSN",    "\"\"")  // override in local.properties
     }
 
     signingConfigs {
