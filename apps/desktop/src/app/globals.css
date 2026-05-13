@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* QNX instrument-cluster dark base */
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html, body {
+    @apply bg-qnx-bg text-qnx-text font-sans antialiased;
+    /* Subtle dashboard grid background */
+    background-image: theme("backgroundImage.qnx-grid");
+    background-size: theme("backgroundSize.qnx-grid");
+  }
+
+  * { @apply border-qnx-border; }
+
+  ::-webkit-scrollbar       { @apply w-1.5 h-1.5; }
+  ::-webkit-scrollbar-track { @apply bg-qnx-surface; }
+  ::-webkit-scrollbar-thumb { @apply bg-qnx-border rounded-full; }
+  ::-webkit-scrollbar-thumb:hover { @apply bg-qnx-text-dim; }
+
+  /* Monospace number readouts */
+  .num { @apply font-mono tabular-nums; }
+}
+
+@layer components {
+  /* QNX panel card */
+  .qnx-card {
+    @apply bg-qnx-card border border-qnx-border rounded-qnx shadow-qnx-card;
+  }
+
+  /* Amber glow on active/focused elements */
+  .qnx-focus {
+    @apply outline-none ring-1 ring-qnx-amber shadow-qnx-amber;
+  }
+
+  /* Severity colours */
+  .severity-critical { @apply text-qnx-critical; }
+  .severity-warning  { @apply text-qnx-warning;  }
+  .severity-advisory { @apply text-qnx-advisory; }
+  .severity-healthy  { @apply text-qnx-healthy;  }
+}
