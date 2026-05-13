@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base theme — Compose handles all visual theming; this is just the window chrome -->
+    <style name="Theme.VehicleIQ" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <!-- Splash screen theme (shown before Activity.onCreate) -->
+    <style name="Theme.VehicleIQ.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/navy_primary</item>
+        <item name="postSplashScreenTheme">@style/Theme.VehicleIQ</item>
+    </style>
+</resources>
