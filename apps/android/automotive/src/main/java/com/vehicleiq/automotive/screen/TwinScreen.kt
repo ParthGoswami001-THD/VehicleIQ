@@ -59,15 +59,10 @@ class TwinScreen(
         // Fill 8 grid cells — one per component
         val componentList = components.values.toList()
         componentList.take(8).forEach { comp ->
-            val color = QnxCarColors.forHealth(comp.healthScore)
             itemList.addItem(
                 GridItem.Builder()
                     .setTitle(comp.name)
-                    .setText(
-                        CarText.Builder("${comp.healthScore.toInt()}%")
-                            .setColor(color)
-                            .build()
-                    )
+                    .setText("${comp.healthScore.toInt()}%")
                     .build()
             )
         }
@@ -77,14 +72,8 @@ class TwinScreen(
             itemList.addItem(GridItem.Builder().setTitle("—").setText("N/A").build())
         }
 
-        val titleColor = QnxCarColors.forHealth(overallHealth)
-
         return GridTemplate.Builder()
-            .setTitle(
-                CarText.Builder("Digital Twin · ${overallHealth.toInt()}%")
-                    .setColor(titleColor)
-                    .build()
-            )
+            .setTitle("Digital Twin · ${overallHealth.toInt()}%")
             .setHeaderAction(Action.BACK)
             .setSingleList(itemList.build())
             .build()

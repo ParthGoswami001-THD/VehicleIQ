@@ -8,36 +8,36 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// ── QNX Automotive Instrument Cluster Palette ─────────────────────────────────
-// Inspired by QNX Neutrino RTOS infotainment systems (BMW, Porsche, GM).
-// Deep black cockpit background + amber primary + cyan secondary.
+// ── Warmer Automotive Instrument Cluster Palette ──────────────────────────────
+// Updated to a warmer, earthy palette while maintaining the technical cockpit feel.
+// Deep warm charcoal + Amber + Rich Copper/Gold.
 
 object QnxColors {
-    // Backgrounds — layered depth like a real instrument cluster
-    val Background      = Color(0xFF080C12)   // cockpit black
-    val Surface         = Color(0xFF0F1925)   // panel dark navy
-    val SurfaceVariant  = Color(0xFF1A2535)   // card surface
-    val Outline         = Color(0xFF2D4060)   // subtle border
+    // Backgrounds — layered depth with warmer undertones
+    val Background      = Color(0xFF0F0D0C)   // warm dark charcoal
+    val Surface         = Color(0xFF1A1512)   // deep mahogany panel
+    val SurfaceVariant  = Color(0xFF2B211C)   // warm card surface
+    val Outline         = Color(0xFF4D3B35)   // copper-tinted border
 
-    // Primary — amber/orange (instrument cluster readout)
+    // Primary — deep amber
     val Amber           = Color(0xFFFF6D00)
     val AmberDim        = Color(0xFFBF5200)
     val AmberGlow       = Color(0xFFFF8A30)
 
-    // Secondary — electric cyan (radar/status displays)
-    val Cyan            = Color(0xFF00BCD4)
-    val CyanDim         = Color(0xFF007B8A)
+    // Secondary — rich copper/gold (warmer alternative to cyan)
+    val Copper          = Color(0xFFD47D00)
+    val CopperDim       = Color(0xFF8A5100)
 
-    // Text
-    val TextPrimary     = Color(0xFFE2EAF4)   // high-contrast white-blue
-    val TextSecondary   = Color(0xFF7E95B0)   // dim panel label
-    val TextDisabled    = Color(0xFF3D5270)
+    // Text — parchment and tan highlights
+    val TextPrimary     = Color(0xFFF5F2EA)   // warm parchment white
+    val TextSecondary   = Color(0xFFB09E7E)   // muted brass label
+    val TextDisabled    = Color(0xFF52443D)
 
     // Severity — automotive standard
     val Critical        = Color(0xFFFF3D3D)   // fault red
     val Warning         = Color(0xFFFF8C00)   // warning amber
     val Advisory        = Color(0xFFFFD600)   // caution yellow
-    val Healthy         = Color(0xFF00E676)   // system green
+    val Healthy         = Color(0xFF9CCC65)   // warmer system green
 }
 
 // ── Dark colour scheme ────────────────────────────────────────────────────────
@@ -48,10 +48,10 @@ val QnxColorScheme = darkColorScheme(
     primaryContainer    = QnxColors.AmberDim,
     onPrimaryContainer  = QnxColors.AmberGlow,
 
-    secondary           = QnxColors.Cyan,
-    onSecondary         = Color(0xFF001A1F),
-    secondaryContainer  = QnxColors.CyanDim,
-    onSecondaryContainer = QnxColors.Cyan,
+    secondary           = QnxColors.Copper,
+    onSecondary         = Color(0xFF241400),
+    secondaryContainer  = QnxColors.CopperDim,
+    onSecondaryContainer = QnxColors.Copper,
 
     background          = QnxColors.Background,
     onBackground        = QnxColors.TextPrimary,
@@ -62,7 +62,7 @@ val QnxColorScheme = darkColorScheme(
     onSurfaceVariant    = QnxColors.TextSecondary,
 
     outline             = QnxColors.Outline,
-    outlineVariant      = Color(0xFF1C2E44),
+    outlineVariant      = Color(0xFF2E241F),
 
     error               = QnxColors.Critical,
     onError             = Color.White,

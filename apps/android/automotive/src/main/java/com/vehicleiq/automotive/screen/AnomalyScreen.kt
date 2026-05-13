@@ -51,20 +51,15 @@ class AnomalyScreen(
             itemList.setNoItemsMessage("No open anomalies — all systems nominal")
         } else {
             anomalies.take(6).forEach { anomaly ->
-                val severityColor = QnxCarColors.forSeverity(anomaly.severity)
                 val label = anomaly.faultType.replace("_", " ")
                     .replaceFirstChar { it.uppercase() }
                 val explanation = anomaly.explanation ?: anomaly.path
 
                 itemList.addItem(
                     Row.Builder()
-                        .setTitle(CarText.Builder(label).setColor(severityColor).build())
+                        .setTitle(label)
                         .addText(explanation)
-                        .addText(
-                            CarText.Builder("[${anomaly.severity.uppercase()}] ${anomaly.vin}")
-                                .setColor(QnxCarColors.TextDim)
-                                .build()
-                        )
+                        .addText("[${anomaly.severity.uppercase()}] ${anomaly.vin}")
                         .build()
                 )
             }

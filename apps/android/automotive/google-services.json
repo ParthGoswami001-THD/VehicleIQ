@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "144244530413",
+    "project_id": "vehicleiq-10926",
+    "storage_bucket": "vehicleiq-10926.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:144244530413:android:3905596e5e94dd8ed140e4",
+        "android_client_info": {
+          "package_name": "com.divinecodes.vehicleiq"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "144244530413-8eds6uveacdujvmles1ha67bppb90rjd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA3UbKB2ahQwxAIRWODANkyGUxy_VwOycE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "144244530413-8eds6uveacdujvmles1ha67bppb90rjd.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:144244530413:android:704715ddd4c4bffed140e4",
+        "android_client_info": {
+          "package_name": "com.vehicleiq.automotive"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "144244530413-8eds6uveacdujvmles1ha67bppb90rjd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA3UbKB2ahQwxAIRWODANkyGUxy_VwOycE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "144244530413-8eds6uveacdujvmles1ha67bppb90rjd.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

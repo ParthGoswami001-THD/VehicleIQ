@@ -96,17 +96,12 @@ class HomeScreen(
         val avgHealth = if (s.vehicles.isEmpty()) 100.0
         else s.vehicles.map { it.healthScore }.average()
 
-        val worstSeverity = s.vehicles.maxByOrNull { it.openAnomalyCount }?.severityMax
-        val healthColor   = QnxCarColors.forHealth(avgHealth)
-        val alertColor    = if (s.anomalyCount > 0) QnxCarColors.forSeverity(worstSeverity)
-                            else QnxCarColors.Healthy
-
         val gridItems = ItemList.Builder()
             // Cell 1 — Fleet health score
             .addItem(
                 GridItem.Builder()
                     .setTitle("Health Score")
-                    .setText(CarText.Builder("${avgHealth.toInt()}%").setColor(healthColor).build())
+                    .setText("${avgHealth.toInt()}%")
                     .setOnClickListener {
                         screenManager.push(
                             TwinScreen(carContext, apiService,
@@ -119,7 +114,7 @@ class HomeScreen(
             .addItem(
                 GridItem.Builder()
                     .setTitle("Active Alerts")
-                    .setText(CarText.Builder("${s.anomalyCount}").setColor(alertColor).build())
+                    .setText("${s.anomalyCount}")
                     .setOnClickListener {
                         screenManager.push(AnomalyScreen(carContext, apiService))
                     }
@@ -136,7 +131,7 @@ class HomeScreen(
             .addItem(
                 GridItem.Builder()
                     .setTitle("Maintenance")
-                    .setText(CarText.Builder("Schedule").setColor(QnxCarColors.Cyan).build())
+                    .setText("Schedule")
                     .setOnClickListener {
                         screenManager.push(MaintenanceScreen(carContext, apiService))
                     }
@@ -149,10 +144,5 @@ class HomeScreen(
             .setHeaderAction(Action.APP_ICON)
             .setSingleList(gridItems)
             .build()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        wsClient.disconnect()
     }
 }

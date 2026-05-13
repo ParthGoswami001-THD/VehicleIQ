@@ -87,14 +87,9 @@ class ChatScreen(
         // Build conversation list
         val itemList = ItemList.Builder()
         conversationHistory.takeLast(4).forEach { msg ->
-            val color = if (msg.role == "user") QnxCarColors.Amber else QnxCarColors.Cyan
             itemList.addItem(
                 Row.Builder()
-                    .setTitle(
-                        CarText.Builder(if (msg.role == "user") "You" else "VehicleIQ AI")
-                            .setColor(color)
-                            .build()
-                    )
+                    .setTitle(if (msg.role == "user") "You" else "VehicleIQ AI")
                     .addText(msg.content)
                     .build()
             )
@@ -102,12 +97,6 @@ class ChatScreen(
 
         if (conversationHistory.isEmpty()) {
             itemList.setNoItemsMessage(lastAiResponse)
-        }
-
-        // Input action
-        val inputCallback = object : InputCallback {
-            override fun onInputSubmitted(text: String) = sendMessage(text)
-            override fun onInputTextChanged(text: String) {}
         }
 
         val inputAction = Action.Builder()
@@ -139,19 +128,27 @@ class ChatInputScreen(
 ) : Screen(carContext) {
 
     override fun onGetTemplate(): Template {
-        val callback = object : InputCallback {
-            override fun onInputSubmitted(text: String) {
-                onSubmit(text)
-                screenManager.pop()
-            }
-            override fun onInputTextChanged(text: String) {}
-        }
-
-        return InputTemplate.Builder()
+        return MessageTemplate.Builder("Choose a quick diagnostic question.")
             .setHeaderAction(Action.BACK)
             .setTitle("Ask VehicleIQ AI")
-            .setHint("e.g. Why is my coolant temperature high?")
-            .setInputCallback(callback)
+            .addAction(
+                Action.Builder()
+                    .setTitle("Coolant high?")
+                    .setOnClickListener {
+                        onSubmit("Why is my coolant temperature high?")
+                        screenManager.pop()
+                    }
+                    .build()
+            )
+            .addAction(
+                Action.Builder()
+                    .setTitle("Next service?")
+                    .setOnClickListener {
+                        onSubmit("When is my next service due?")
+                        screenManager.pop()
+                    }
+                    .build()
+            )
             .build()
     }
 }

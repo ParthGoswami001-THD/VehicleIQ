@@ -29,7 +29,7 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     // Networking
-    implementation(libs.retrofit)
+    api(libs.retrofit)
     implementation(libs.retrofit.gson)
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)

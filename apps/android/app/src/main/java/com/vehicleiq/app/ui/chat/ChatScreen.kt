@@ -88,7 +88,7 @@ fun ChatScreen(
                     Icon(Icons.Default.SmartToy, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.secondary)
                     Spacer(Modifier.height(8.dp))
                     Text("Ask me anything about this vehicle", style = MaterialTheme.typography.bodyLarge)
-                    Text("e.g. "Why is my coolant temperature high?"",
+                    Text("e.g. \"Why is my coolant temperature high?\"",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                 }
             }

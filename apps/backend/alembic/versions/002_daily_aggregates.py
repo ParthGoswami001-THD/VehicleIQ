@@ -42,20 +42,27 @@ def upgrade() -> None:
 
     op.execute("""
         SELECT add_continuous_aggregate_policy('vehicle_signals_daily',
-            start_offset => INTERVAL '2 days',
-            end_offset   => INTERVAL '1 hour',
-            schedule_interval => INTERVAL '1 day')
+            start_offset      => INTERVAL '7 days',
+            end_offset        => INTERVAL '1 day',
+            schedule_interval => INTERVAL '1 day',
+            if_not_exists     => TRUE)
     """)
 
     # ── Tune hourly refresh policy (reduce lag from 1h to 30min) ──────────────
     op.execute("""
-        SELECT alter_job(
-            (SELECT job_id FROM timescaledb_information.jobs
-             WHERE proc_name = 'policy_refresh_continuous_aggregate'
-               AND hypertable_name = 'vehicle_signals_hourly'
-             LIMIT 1),
-            schedule_interval => INTERVAL '30 minutes'
-        )
+        DO $$
+        DECLARE v_job_id integer;
+        BEGIN
+            SELECT job_id INTO v_job_id
+            FROM timescaledb_information.jobs
+            WHERE proc_name = 'policy_refresh_continuous_aggregate'
+              AND hypertable_name = 'vehicle_signals_hourly'
+            LIMIT 1;
+            IF v_job_id IS NOT NULL THEN
+                PERFORM alter_job(v_job_id, schedule_interval => INTERVAL '30 minutes');
+            END IF;
+        END;
+        $$
     """)
 
     # ── Raw data retention policy (90 days) ───────────────────────────────────

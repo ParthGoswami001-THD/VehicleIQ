@@ -12,7 +12,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.vehicleiq.app"
+        applicationId = "com.divinecodes.vehicleiq"
         minSdk = 28
         targetSdk = 35
         versionCode = 1
@@ -35,7 +35,6 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
             buildConfigField("String", "WS_BASE_URL",  "\"ws://10.0.2.2:8000/\"")
         }

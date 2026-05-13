@@ -52,7 +52,6 @@ class MaintenanceScreen(
             itemList.setNoItemsMessage("All components within service limits")
         } else {
             records.take(8).forEach { record ->
-                val urgencyColor = QnxCarColors.forSeverity(record.urgency)
                 val daysText = when {
                     record.rulDays == null  -> "No estimate"
                     record.rulDays == 0     -> "OVERDUE"
@@ -64,11 +63,7 @@ class MaintenanceScreen(
                 itemList.addItem(
                     Row.Builder()
                         .setTitle(record.component)
-                        .addText(
-                            CarText.Builder(daysText)
-                                .setColor(urgencyColor)
-                                .build()
-                        )
+                        .addText(daysText)
                         .addText(record.basis ?: "Signal analysis")
                         .build()
                 )
