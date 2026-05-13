@@ -1,0 +1,81 @@
+name: Load Tests
+
+on:
+  # Run after every successful backend deploy to production
+  workflow_run:
+    workflows: ["Backend CI/CD"]
+    types: [completed]
+    branches: [main]
+
+  # Also allow manual trigger with custom parameters
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Backend URL to test"
+        required: true
+        default: "https://vehicleiq-api.railway.app"
+      jwt_token:
+        description: "Firebase JWT token for auth"
+        required: true
+
+jobs:
+  load-test:
+    name: k6 Load Tests
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install k6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring \
+            --keyring /usr/share/keyrings/k6-archive-keyring.gpg \
+            --keyserver hkp://keyserver.ubuntu.com:80 \
+            --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] \
+            https://dl.k6.io/deb stable main" \
+            | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update && sudo apt-get install -y k6
+
+      - name: Create results directory
+        run: mkdir -p apps/backend/tests/load/results
+
+      - name: Run telemetry load test (100 req/s for 5 min)
+        env:
+          BASE_URL: ${{ inputs.base_url || 'https://vehicleiq-api.railway.app' }}
+          JWT_TOKEN: ${{ secrets.DEMO_JWT_TOKEN || inputs.jwt_token }}
+        run: |
+          k6 run \
+            --env BASE_URL="${BASE_URL}" \
+            --env JWT_TOKEN="${JWT_TOKEN}" \
+            --out json=apps/backend/tests/load/results/telemetry.json \
+            apps/backend/tests/load/k6_telemetry.js
+
+      - name: Run WebSocket load test (500 connections for 5 min)
+        env:
+          WS_BASE: ${{ inputs.base_url && format('wss://{0}', inputs.base_url) || 'wss://vehicleiq-api.railway.app' }}
+          JWT_TOKEN: ${{ secrets.DEMO_JWT_TOKEN || inputs.jwt_token }}
+        run: |
+          k6 run \
+            --env WS_BASE="${WS_BASE}" \
+            --env JWT_TOKEN="${JWT_TOKEN}" \
+            --out json=apps/backend/tests/load/results/websocket.json \
+            apps/backend/tests/load/k6_websocket.js
+
+      - name: Upload load test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-test-results-${{ github.run_number }}
+          path: apps/backend/tests/load/results/
+          retention-days: 30
+
+      - name: Post results summary to PR (if applicable)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          echo "## Load Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "- Telemetry: see artifact \`load-test-results-${{ github.run_number }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- WebSocket: see artifact \`load-test-results-${{ github.run_number }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Acceptance gates: p95 telemetry <200ms, p95 WS broadcast <500ms, errors <1%" >> $GITHUB_STEP_SUMMARY

@@ -16,6 +16,7 @@ from app.config import get_settings
 from app.database import engine
 from app.exceptions import VehicleIQError, unhandled_exception_handler, vehicleiq_exception_handler
 from app.middleware.logging import RequestLoggingMiddleware, configure_logging
+from app.middleware.security import SecurityMiddleware
 from app.models.base import Base
 from app.redis_client import close_redis, get_redis
 
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
     )
 
     # ── Middleware (outermost → innermost) ────────────────────────────────────
+    app.add_middleware(SecurityMiddleware)
     app.add_middleware(RequestLoggingMiddleware)
     app.add_middleware(
         CORSMiddleware,
@@ -92,12 +94,44 @@ def create_app() -> FastAPI:
     # ── Health check (no auth, no rate limit) ─────────────────────────────────
     @app.get("/api/health", tags=["health"], include_in_schema=False)
     async def health(request: Request) -> dict[str, Any]:
-        redis = await get_redis()
-        redis_ok = await redis.ping()
+        import time
+        from sqlalchemy import text
+        checks: dict[str, str] = {}
+
+        # Redis
+        try:
+            redis    = await get_redis()
+            redis_ok = await redis.ping()
+            checks["redis"] = "ok" if redis_ok else "error"
+        except Exception as exc:
+            checks["redis"] = f"error: {exc}"
+
+        # Database
+        try:
+            from app.database import AsyncSessionFactory
+            async with AsyncSessionFactory() as db:
+                await db.execute(text("SELECT 1"))
+            checks["database"] = "ok"
+        except Exception as exc:
+            checks["database"] = f"error: {exc}"
+
+        # Celery (ping default queue via Redis)
+        try:
+            from app.workers.celery_app import celery_app
+            i = celery_app.control.inspect(timeout=1.0)
+            workers = i.ping() or {}
+            checks["celery"] = f"ok ({len(workers)} worker{'s' if len(workers) != 1 else ''})"
+        except Exception:
+            checks["celery"] = "no workers reachable"
+
+        overall = "ok" if all(v.startswith("ok") for v in checks.values()) else "degraded"
         return {
-            "status": "ok",
-            "env": settings.app_env,
-            "redis": "ok" if redis_ok else "error",
+            "status":   overall,
+            "version":  "1.0.0",
+            "env":      settings.app_env,
+            "demo":     settings.demo_mode,
+            "checks":   checks,
+            "timestamp": time.time(),
         }
 
     return app

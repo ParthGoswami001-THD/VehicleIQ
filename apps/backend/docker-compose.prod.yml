@@ -1,0 +1,210 @@
+version: "3.9"
+
+# Production docker-compose.
+# Mirrors Railway topology with explicit resource limits.
+# Differences from docker-compose.yml:
+#   - No source volume mounts (immutable container)
+#   - PgBouncer connection pooler between API and PostgreSQL
+#   - Gunicorn with 4 workers (2 × CPU cores on Railway Hobby)
+#   - Celery concurrency set to 4
+#   - Resource limits enforced
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-backend-env: &backend-env
+  env_file: .env
+  environment:
+    # Route through PgBouncer — disable prepared statements for transaction pooling
+    DATABASE_URL: postgresql+asyncpg://vehicleiq:${DB_PASSWORD}@pgbouncer:6432/vehicleiq?prepared_statement_cache_size=0
+    REDIS_URL: redis://redis:6379/0
+    CELERY_BROKER_URL: redis://redis:6379/1
+    CELERY_RESULT_BACKEND: redis://redis:6379/2
+
+services:
+  # ── PostgreSQL + TimescaleDB ─────────────────────────────────────────────────
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     vehicleiq
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB:       vehicleiq
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    logging: *logging
+    deploy:
+      resources:
+        limits:   { memory: 2g }
+        reservations: { memory: 512m }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vehicleiq"]
+      interval: 10s
+      timeout:  5s
+      retries:  5
+
+  # ── PgBouncer connection pooler ───────────────────────────────────────────────
+  pgbouncer:
+    image: bitnami/pgbouncer:1.22.1
+    restart: unless-stopped
+    environment:
+      POSTGRESQL_HOST:     postgres
+      POSTGRESQL_PORT:     5432
+      POSTGRESQL_USERNAME: vehicleiq
+      POSTGRESQL_PASSWORD: ${DB_PASSWORD}
+      POSTGRESQL_DATABASE: vehicleiq
+      PGBOUNCER_POOL_MODE: transaction
+      PGBOUNCER_MAX_CLIENT_CONN: 1000
+      PGBOUNCER_DEFAULT_POOL_SIZE: 25
+      PGBOUNCER_PORT: 6432
+    ports:
+      - "6432:6432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  # ── Redis ────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru --save ""
+    volumes:
+      - redis_data:/data
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout:  5s
+      retries:  5
+
+  # ── Run migrations (one-shot) ─────────────────────────────────────────────────
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    <<: *backend-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    logging: *logging
+
+  # ── FastAPI — 4 Gunicorn workers ──────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    <<: *backend-env
+    command:
+      - gunicorn
+      - app.main:app
+      - --worker-class=uvicorn.workers.UvicornWorker
+      - --workers=4
+      - --bind=0.0.0.0:8000
+      - --timeout=60
+      - --graceful-timeout=30
+      - --keep-alive=5
+      - --access-logfile=-
+      - --error-logfile=-
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    logging: *logging
+    deploy:
+      resources:
+        limits: { memory: 1g }
+
+  # ── Celery anomaly worker — dedicated queue ───────────────────────────────────
+  celery-anomaly:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    <<: *backend-env
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app.celery_app
+      - worker
+      - --queues=anomaly
+      - --concurrency=4
+      - --loglevel=info
+      - --hostname=anomaly@%h
+      - --max-tasks-per-child=500
+    depends_on:
+      - redis
+      - pgbouncer
+    logging: *logging
+    deploy:
+      resources:
+        limits: { memory: 768m }
+
+  # ── Celery default worker — pdf + demo queues ─────────────────────────────────
+  celery-default:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    <<: *backend-env
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app.celery_app
+      - worker
+      - --queues=pdf,demo
+      - --concurrency=2
+      - --loglevel=info
+      - --hostname=default@%h
+      - --max-tasks-per-child=200
+    depends_on:
+      - redis
+      - pgbouncer
+    logging: *logging
+
+  # ── Celery beat — demo data service scheduler ─────────────────────────────────
+  celery-beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    <<: *backend-env
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app.celery_app
+      - beat
+      - --loglevel=info
+    depends_on:
+      - redis
+    logging: *logging
+
+  # ── Celery Flower — task monitoring (basic auth protected) ────────────────────
+  flower:
+    image: mher/flower:2.0
+    restart: unless-stopped
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/1
+      FLOWER_BASIC_AUTH: ${FLOWER_USER:-admin}:${FLOWER_PASSWORD:-changeme}
+      FLOWER_PORT: 5555
+      FLOWER_URL_PREFIX: /flower
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
+    logging: *logging
+
+volumes:
+  postgres_data:
+  redis_data:

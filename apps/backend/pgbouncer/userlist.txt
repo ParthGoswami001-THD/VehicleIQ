@@ -1,0 +1,4 @@
+# PgBouncer auth file
+# Format: "username" "md5<hash>" or "username" "password"
+# Replace with actual md5 hash: echo -n "passwordusername" | md5sum
+"vehicleiq" "md5REPLACE_WITH_ACTUAL_MD5_HASH"
